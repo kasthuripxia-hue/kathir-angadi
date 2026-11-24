@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-kathir-gold: #eab308;
+  --color-kathir-green: #14532d;
+  --color-kathir-cream: #fefce8;
+  --color-kathir-black: #111827;
+}
+
+@layer base {
+  body {
+    @apply bg-kathir-cream text-kathir-black font-sans antialiased;
+  }
+}
+
+/* Hide scrollbar for category horizontal scroll */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
