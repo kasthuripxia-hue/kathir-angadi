@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
 import slide2 from '../../assets/slider-2.jpg';
 import slide3 from '../../assets/slider-3.jpg';
 import slide4 from '../../assets/slider-4.jpg';
@@ -41,17 +42,19 @@ const heroSlides = [
 ];
 
 const HeroCarousel = () => {
+  const { banners } = useStore();
+  const activeSlides = banners && banners.length > 0 ? banners : heroSlides;
   const [activeSlide, setActiveSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
-  
+
   const nextSlide = () => {
-    setActiveSlide((prev) => (prev === heroSlides.length - 1 ? 0 : prev + 1));
+    setActiveSlide((prev) => (prev >= activeSlides.length - 1 ? 0 : prev + 1));
   };
 
   const prevSlide = () => {
-    setActiveSlide((prev) => (prev === 0 ? heroSlides.length - 1 : prev - 1));
+    setActiveSlide((prev) => (prev <= 0 ? activeSlides.length - 1 : prev - 1));
   };
 
   const goToSlide = (index) => {
@@ -95,7 +98,7 @@ const HeroCarousel = () => {
   return (
     <div className="w-full bg-kathir-cream">
       <div className="max-w-7xl mx-auto md:px-4 lg:px-8 md:py-4">
-        <div 
+        <div
           className="relative w-full rounded-none md:rounded-2xl overflow-hidden shadow-sm group bg-white"
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
@@ -104,15 +107,15 @@ const HeroCarousel = () => {
           onTouchEnd={handleTouchEnd}
         >
           {/* Slides Container */}
-          <div 
+          <div
             className="flex transition-transform duration-700 ease-in-out h-[60vh] md:h-[60vh] lg:h-[70vh] max-h-[700px]"
             style={{ transform: `translateX(-${activeSlide * 100}%)` }}
           >
-            {heroSlides.map((slide) => (
+            {activeSlides.map((slide) => (
               <div key={slide.id} className="min-w-full h-full relative flex items-center bg-gray-900 overflow-hidden">
-                <img 
-                  src={slide.image} 
-                  alt={slide.alt} 
+                <img
+                  src={slide.image}
+                  alt={slide.alt}
                   className="w-full h-full object-cover opacity-85 scale-100 transition-transform duration-700 ease-out"
                   onError={(e) => {
                     e.target.style.display = 'none';
@@ -132,8 +135,8 @@ const HeroCarousel = () => {
                       {slide.subtitle}
                     </p>
                     <div className="pt-2">
-                      <a 
-                        href="/shop" 
+                      <a
+                        href="/shop"
                         className="inline-block px-5 py-2.5 bg-kathir-green hover:bg-green-700 text-white font-medium text-sm md:text-base rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
                       >
                         Explore Products &rarr;
@@ -149,7 +152,7 @@ const HeroCarousel = () => {
           </div>
 
           {/* Left Arrow */}
-          <button 
+          <button
             onClick={() => handleInteraction(prevSlide)}
             className="absolute left-2 md:left-4 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white text-kathir-black p-2 md:p-3 rounded-full shadow-md opacity-70 md:opacity-0 group-hover:opacity-100 transition-opacity z-10 focus:outline-none"
             aria-label="Previous slide"
@@ -158,7 +161,7 @@ const HeroCarousel = () => {
           </button>
 
           {/* Right Arrow */}
-          <button 
+          <button
             onClick={() => handleInteraction(nextSlide)}
             className="absolute right-2 md:right-4 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white text-kathir-black p-2 md:p-3 rounded-full shadow-md opacity-70 md:opacity-0 group-hover:opacity-100 transition-opacity z-10 focus:outline-none"
             aria-label="Next slide"
@@ -168,15 +171,14 @@ const HeroCarousel = () => {
 
           {/* Pagination Dots */}
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2 z-10">
-            {heroSlides.map((_, index) => (
+            {activeSlides.map((_, index) => (
               <button
                 key={index}
                 onClick={() => handleInteraction(() => goToSlide(index))}
-                className={`w-2.5 h-2.5 rounded-full transition-all duration-300 focus:outline-none shadow-sm ${
-                  activeSlide === index 
-                    ? 'bg-kathir-gold w-6' 
-                    : 'bg-white/70 hover:bg-white'
-                }`}
+                className={`w-2.5 h-2.5 rounded-full transition-all duration-300 focus:outline-none shadow-sm ${activeSlide === index
+                  ? 'bg-kathir-gold w-6'
+                  : 'bg-white/70 hover:bg-white'
+                  }`}
                 aria-label={`Go to slide ${index + 1}`}
               />
             ))}

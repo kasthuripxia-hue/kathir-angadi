@@ -9,10 +9,11 @@ import {
   ChevronRight,
   Eye,
   X,
+  XCircle,
 } from 'lucide-react';
-import { COMBOS_PRODUCTS } from '../data/productsData';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useStore } from '../context/StoreContext';
 
 const ComboCard = ({ combo, onPreview }) => {
   const { addToCart } = useCart();
@@ -21,15 +22,19 @@ const ComboCard = ({ combo, onPreview }) => {
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
 
-  const selectedWeight = combo.weights[0].weight;
+  const selectedWeight = combo.weights?.[0]?.weight || 'Pack';
   const unitPrice = combo.price;
   const wishlisted = isInWishlist(combo.id);
+
+  const stockNum = Number(combo.stock ?? 20);
+  const isOutOfStock = stockNum <= 0 || combo.isAvailable === false;
 
   const handleQuantityChange = (delta) => {
     setQuantity((prev) => Math.max(1, prev + delta));
   };
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addToCart(combo, selectedWeight, unitPrice, quantity);
     setJustAdded(true);
     setTimeout(() => {
@@ -149,20 +154,21 @@ const ComboCard = ({ combo, onPreview }) => {
               <button
                 type="button"
                 onClick={() => handleQuantityChange(-1)}
-                disabled={quantity <= 1}
+                disabled={quantity <= 1 || isOutOfStock}
                 aria-label="Decrease quantity"
                 className="w-7 h-7 flex items-center justify-center rounded-lg bg-white text-gray-600 hover:text-kathir-black disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
               >
                 <Minus size={14} />
               </button>
               <span className="w-6 text-center text-xs font-bold text-kathir-black select-none">
-                {quantity}
+                {isOutOfStock ? 0 : quantity}
               </span>
               <button
                 type="button"
                 onClick={() => handleQuantityChange(1)}
+                disabled={isOutOfStock}
                 aria-label="Increase quantity"
-                className="w-7 h-7 flex items-center justify-center rounded-lg bg-white text-gray-600 hover:text-kathir-black shadow-2xs transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center rounded-lg bg-white text-gray-600 hover:text-kathir-black disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
               >
                 <Plus size={14} />
               </button>
@@ -171,27 +177,38 @@ const ComboCard = ({ combo, onPreview }) => {
 
           {/* Action Buttons */}
           <div className="space-y-2">
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className={`w-full py-3 px-4 rounded-xl flex items-center justify-center space-x-2 font-bold text-sm transition-all duration-300 shadow-sm cursor-pointer ${
-                justAdded
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-kathir-green hover:bg-green-900 text-white'
-              }`}
-            >
-              {justAdded ? (
-                <>
-                  <Check size={18} />
-                  <span>Added to Cart!</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingCart size={18} />
-                  <span>Add to Cart • ₹{unitPrice * quantity}</span>
-                </>
-              )}
-            </button>
+            {isOutOfStock ? (
+              <button
+                type="button"
+                disabled
+                className="w-full py-3 px-4 rounded-xl flex items-center justify-center space-x-2 font-bold text-xs uppercase tracking-wider bg-gray-200 text-gray-500 cursor-not-allowed shadow-none"
+              >
+                <XCircle size={18} />
+                <span>Out of Stock</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className={`w-full py-3 px-4 rounded-xl flex items-center justify-center space-x-2 font-bold text-sm transition-all duration-300 shadow-sm cursor-pointer ${
+                  justAdded
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-kathir-green hover:bg-green-900 text-white'
+                }`}
+              >
+                {justAdded ? (
+                  <>
+                    <Check size={18} />
+                    <span>Added to Cart!</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart size={18} />
+                    <span>Add to Cart • ₹{unitPrice * quantity}</span>
+                  </>
+                )}
+              </button>
+            )}
 
             <a
               href={`https://wa.me/919965141173?text=${encodeURIComponent(
@@ -213,6 +230,7 @@ const ComboCard = ({ combo, onPreview }) => {
 };
 
 const Combos = () => {
+  const { combosProducts, isLoading, error, refreshFromSupabase } = useStore();
   const [activePreview, setActivePreview] = useState(null);
 
   return (
@@ -232,32 +250,66 @@ const Combos = () => {
           <span className="text-kathir-black font-semibold">Special Combos</span>
         </nav>
 
-
         {/* Section Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-kathir-black">
-              All 6 Curated Combo Packs
+              All Curated Combo Packs
             </h2>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
               Select your favorite combo pack and save on every purchase
             </p>
           </div>
           <span className="px-3 py-1 bg-emerald-100 text-kathir-green font-bold text-xs rounded-full">
-            6 Combos Available
+            {combosProducts.length} Combos Available
           </span>
         </div>
 
-        {/* 6 Combos Grid - 3 Columns on desktop for poster-style impact */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {COMBOS_PRODUCTS.map((combo) => (
-            <ComboCard
-              key={combo.id}
-              combo={combo}
-              onPreview={(c) => setActivePreview(c)}
-            />
-          ))}
-        </div>
+        {/* Error Notification */}
+        {error && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-amber-900 text-xs sm:text-sm">
+            <span>{error}</span>
+            <button
+              onClick={refreshFromSupabase}
+              className="px-3 py-1 bg-amber-200 hover:bg-amber-300 rounded-lg font-bold text-xs cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Combos Grid - 3 Columns on desktop for poster-style impact */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="bg-white rounded-3xl p-5 border border-gray-100 animate-pulse space-y-4">
+                <div className="aspect-[2/3] bg-gray-200 rounded-2xl" />
+                <div className="h-4 bg-gray-200 rounded w-3/4" />
+                <div className="h-8 bg-gray-200 rounded w-full" />
+              </div>
+            ))}
+          </div>
+        ) : combosProducts.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+            {combosProducts.map((combo) => (
+              <ComboCard
+                key={combo.id}
+                combo={combo}
+                onPreview={(c) => setActivePreview(c)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-3xl p-12 text-center border border-gray-100">
+            <p className="text-gray-500 text-base">No combos currently available.</p>
+            <Link
+              to="/shop"
+              className="inline-block mt-4 px-6 py-2.5 bg-kathir-green text-white rounded-xl text-sm font-medium hover:bg-green-800 transition-colors"
+            >
+              Explore Other Products
+            </Link>
+          </div>
+        )}
 
         {/* Poster Fullscreen Lightbox / Modal */}
         {activePreview && (

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ChevronRight, ShieldCheck, HeartPulse, CheckCircle2 } from 'lucide-react';
-import { getProductsByCategory, CATEGORY_METADATA, CATEGORY_ALIASES } from '../data/productsData';
+import { CATEGORY_METADATA, CATEGORY_ALIASES } from '../data/productsData';
+import { useStore } from '../context/StoreContext';
 import SeedProductCard from '../components/products/SeedProductCard';
 
 const allCategoryPills = [
@@ -18,6 +19,7 @@ const allCategoryPills = [
 ];
 
 const CategoryPage = ({ categoryOverride }) => {
+  const { getProductsByCategory, isLoading, error, refreshFromSupabase } = useStore();
   const params = useParams();
   const rawId = categoryOverride || params.id || 'seeds';
   const rawLower = rawId.toLowerCase();
@@ -166,8 +168,31 @@ const CategoryPage = ({ categoryOverride }) => {
           </div>
         </div>
 
+        {/* Error Notification */}
+        {error && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-amber-900 text-xs sm:text-sm">
+            <span>{error}</span>
+            <button
+              onClick={refreshFromSupabase}
+              className="px-3 py-1 bg-amber-200 hover:bg-amber-300 rounded-lg font-bold text-xs cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Product Cards Grid: Reusing SeedProductCard consistently across all categories */}
-        {sortedProducts.length > 0 ? (
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="bg-white rounded-3xl p-5 border border-gray-100 animate-pulse space-y-4">
+                <div className="aspect-square bg-gray-200 rounded-2xl" />
+                <div className="h-4 bg-gray-200 rounded w-3/4" />
+                <div className="h-8 bg-gray-200 rounded w-full" />
+              </div>
+            ))}
+          </div>
+        ) : sortedProducts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {sortedProducts.map((product) => (
               <SeedProductCard key={product.id} product={product} />

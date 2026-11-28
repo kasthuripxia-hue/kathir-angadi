@@ -15,12 +15,13 @@ import {
 } from 'lucide-react';
 import ProductImagePlaceholder from '../components/products/ProductImagePlaceholder';
 import SeedProductCard from '../components/products/SeedProductCard';
-import { getProductById, PRODUCTS_CATALOG } from '../data/productsData';
+import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 
 const ProductDetailPage = () => {
   const { id } = useParams();
+  const { getProductById, fullCatalog, isLoading } = useStore();
   const product = getProductById(id);
   const { addToCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
@@ -32,6 +33,23 @@ const ProductDetailPage = () => {
   );
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
+
+  React.useEffect(() => {
+    if (product?.weights?.length > 0) {
+      if (!product.weights.some((w) => w.weight === selectedWeight)) {
+        setSelectedWeight(product.weights[0].weight);
+      }
+    }
+  }, [product, selectedWeight]);
+
+  if (isLoading && !product) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 border-4 border-kathir-green/30 border-t-kathir-green rounded-full animate-spin mb-4" />
+        <p className="text-gray-500 font-medium text-sm">Loading product details...</p>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -51,11 +69,22 @@ const ProductDetailPage = () => {
   }
 
   const activeWeightOption =
-    product.weights.find((w) => w.weight === selectedWeight) || product.weights[0];
-  const unitPrice = activeWeightOption.price;
+    product.weights && product.weights.length > 0
+      ? product.weights.find((w) => w.weight === selectedWeight) || product.weights[0]
+      : { weight: '100g', price: 0 };
+  const rawUnitPrice = activeWeightOption.price;
+
+  const hasDiscount = Boolean(product.discountActive && (product.discountPercentage || 0) > 0);
+  const unitPrice = hasDiscount
+    ? Math.max(1, Math.round(rawUnitPrice * (1 - (product.discountPercentage || 0) / 100)))
+    : rawUnitPrice;
+
+  const stockNum = Number(product.stock ?? 25);
+  const isOutOfStock = stockNum <= 0 || product.isAvailable === false;
   const wishlisted = isInWishlist(product.id);
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addToCart(product, selectedWeight, unitPrice, quantity);
     setJustAdded(true);
     setTimeout(() => {
@@ -64,14 +93,14 @@ const ProductDetailPage = () => {
   };
 
   // Find related products in the same category or other dry fruits
-  const relatedProducts = PRODUCTS_CATALOG.filter(
+  const relatedProducts = (fullCatalog || []).filter(
     (p) => p.id !== product.id && p.category === product.category
   ).slice(0, 4);
 
   const fallbackRelated =
     relatedProducts.length > 0
       ? relatedProducts
-      : PRODUCTS_CATALOG.filter((p) => p.id !== product.id).slice(0, 4);
+      : (fullCatalog || []).filter((p) => p.id !== product.id).slice(0, 4);
 
   return (
     <div className="min-h-screen bg-gray-50 pt-4 pb-24 md:pb-16">
@@ -184,15 +213,25 @@ const ProductDetailPage = () => {
                   <div className="flex items-baseline justify-between">
                     <div>
                       <span className="text-xs text-gray-500 block mb-0.5">Price for {selectedWeight}</span>
-                      <div className="flex items-baseline space-x-1.5">
+                      <div className="flex items-baseline space-x-2">
                         <span className="text-3xl sm:text-4xl font-extrabold text-kathir-green">
                           ₹{unitPrice}
                         </span>
+                        {hasDiscount && (
+                          <span className="text-sm sm:text-base text-gray-400 line-through">
+                            ₹{rawUnitPrice}
+                          </span>
+                        )}
+                        {hasDiscount && (
+                          <span className="px-2.5 py-0.5 bg-amber-400 text-stone-900 rounded-md font-extrabold text-xs">
+                            {product.badge || `Save ${product.discountPercentage}%`}
+                          </span>
+                        )}
                         <span className="text-xs text-gray-500">/{selectedWeight}</span>
                       </div>
                     </div>
 
-                    {quantity > 1 && (
+                    {quantity > 1 && !isOutOfStock && (
                       <div className="text-right">
                         <span className="text-xs text-gray-500 block mb-0.5">Total Amount</span>
                         <span className="text-xl sm:text-2xl font-bold text-kathir-black">
@@ -210,47 +249,58 @@ const ProductDetailPage = () => {
                     <button
                       type="button"
                       onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
-                      disabled={quantity <= 1}
+                      disabled={quantity <= 1 || isOutOfStock}
                       aria-label="Decrease quantity"
                       className="w-9 h-9 flex items-center justify-center rounded-lg bg-white text-gray-600 hover:text-kathir-black disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
                     >
                       <Minus size={16} />
                     </button>
                     <span className="text-center font-bold text-kathir-black text-sm select-none">
-                      {quantity}
+                      {isOutOfStock ? 0 : quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => setQuantity((prev) => prev + 1)}
+                      disabled={isOutOfStock}
                       aria-label="Increase quantity"
-                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-white text-gray-600 hover:text-kathir-black shadow-2xs transition-colors cursor-pointer"
+                      className="w-9 h-9 flex items-center justify-center rounded-lg bg-white text-gray-600 hover:text-kathir-black disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer"
                     >
                       <Plus size={16} />
                     </button>
                   </div>
 
                   {/* Add to Cart button */}
-                  <button
-                    type="button"
-                    onClick={handleAddToCart}
-                    className={`flex-1 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 font-semibold text-sm transition-all duration-300 shadow-sm cursor-pointer ${
-                      justAdded
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-kathir-green hover:bg-green-900 text-white'
-                    }`}
-                  >
-                    {justAdded ? (
-                      <>
-                        <Check size={20} />
-                        <span>Added to Cart!</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShoppingCart size={20} />
-                        <span>Add to Cart</span>
-                      </>
-                    )}
-                  </button>
+                  {isOutOfStock ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="flex-1 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 font-bold text-xs uppercase tracking-wider bg-gray-200 text-gray-500 cursor-not-allowed shadow-none"
+                    >
+                      <span>Out of Stock</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      className={`flex-1 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 font-semibold text-sm transition-all duration-300 shadow-sm cursor-pointer ${
+                        justAdded
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-kathir-green hover:bg-green-900 text-white'
+                      }`}
+                    >
+                      {justAdded ? (
+                        <>
+                          <Check size={20} />
+                          <span>Added to Cart!</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart size={20} />
+                          <span>Add to Cart</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
 
                 {/* Direct WhatsApp Order */}

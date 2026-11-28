@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import HeroCarousel from '../components/home/HeroCarousel';
 import CategorySection from '../components/home/CategorySection';
 import SeedProductCard from '../components/products/SeedProductCard';
-import { DRY_FRUITS_PRODUCTS } from '../data/productsData';
+import { useStore } from '../context/StoreContext';
 
 const Home = () => {
+  const { dryFruitsProducts } = useStore();
   return (
     <div className="min-h-screen bg-gray-50 pb-20 md:pb-12">
       <HeroCarousel />
@@ -35,7 +36,7 @@ const Home = () => {
         </div>
         
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-          {DRY_FRUITS_PRODUCTS.map((product) => (
+          {dryFruitsProducts.map((product) => (
             <SeedProductCard key={product.id} product={product} />
           ))}
         </div>

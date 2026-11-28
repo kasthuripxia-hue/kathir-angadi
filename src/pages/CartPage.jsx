@@ -1,12 +1,24 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, Plus, Minus, ArrowLeft, ArrowRight, ShoppingBag } from 'lucide-react';
+import { Trash2, Plus, Minus, ArrowLeft, ArrowRight, ShoppingBag, AlertTriangle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
 import ProductImagePlaceholder from '../components/products/ProductImagePlaceholder';
 
 const CartPage = () => {
   const { cart, updateQuantity, removeFromCart, clearCart, totalItems, totalAmount } =
     useCart();
+  const { getProductById } = useStore();
+
+  // Check if any cart item is out of stock in StoreContext
+  const unavailableCartItems = cart.filter((item) => {
+    const storeItem = getProductById(item.productId);
+    if (!storeItem) return false;
+    const stock = Number(storeItem.stock ?? 25);
+    return stock <= 0 || storeItem.isAvailable === false;
+  });
+
+  const hasUnavailableItems = unavailableCartItems.length > 0;
 
   if (cart.length === 0) {
     return (
@@ -64,33 +76,58 @@ const CartPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Cart Items List */}
           <div className="lg:col-span-2 space-y-4">
-            {cart.map((item) => (
-              <div
-                key={item.cartItemId}
-                className="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="flex items-center space-x-4">
-                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-stone-50 border border-gray-100 flex-shrink-0">
-                    <ProductImagePlaceholder
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-kathir-black text-base sm:text-lg">
-                      {item.name}
-                    </h3>
-                    <div className="flex items-center space-x-2 mt-1">
-                      <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-kathir-green text-xs font-semibold">
-                        Weight: {item.weight}
-                      </span>
-                      <span className="text-sm text-gray-500">
-                        ₹{item.price} each
-                      </span>
+            {hasUnavailableItems && (
+              <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center space-x-2 text-xs text-red-800">
+                <AlertTriangle size={16} className="text-red-600 shrink-0" />
+                <span>
+                  Some items in your cart are currently out of stock. Please remove them before proceeding to checkout.
+                </span>
+              </div>
+            )}
+            {cart.map((item) => {
+              const storeItem = getProductById(item.productId);
+              const isItemUnavailable =
+                storeItem && (Number(storeItem.stock ?? 25) <= 0 || storeItem.isAvailable === false);
+
+              return (
+                <div
+                  key={item.cartItemId}
+                  className={`bg-white p-4 sm:p-5 rounded-2xl border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    isItemUnavailable ? 'border-red-300 bg-red-50/20' : 'border-gray-100'
+                  }`}
+                >
+                  <div className="flex items-center space-x-4">
+                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-stone-50 border border-gray-100 flex-shrink-0 relative">
+                      <ProductImagePlaceholder
+                        src={item.image}
+                        alt={item.name}
+                        className={`w-full h-full object-cover ${isItemUnavailable ? 'opacity-50' : ''}`}
+                      />
+                      {isItemUnavailable && (
+                        <span className="absolute inset-x-0 bottom-0 py-0.5 bg-red-600 text-white text-[9px] font-extrabold text-center uppercase">
+                          Out of Stock
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-kathir-black text-base sm:text-lg">
+                        {item.name}
+                      </h3>
+                      <div className="flex items-center space-x-2 mt-1">
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-kathir-green text-xs font-semibold">
+                          Weight: {item.weight}
+                        </span>
+                        <span className="text-sm text-gray-500">
+                          ₹{item.price} each
+                        </span>
+                      </div>
+                      {isItemUnavailable && (
+                        <div className="text-xs text-red-600 font-bold mt-1">
+                          ⚠️ Currently unavailable - remove to checkout
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
 
                 <div className="flex items-center justify-between sm:justify-end sm:space-x-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-gray-100">
                   {/* Quantity selector */}
@@ -131,7 +168,8 @@ const CartPage = () => {
                   </button>
                 </div>
               </div>
-            ))}
+            );
+          })}
           </div>
 
           {/* Cart Summary */}
@@ -155,13 +193,24 @@ const CartPage = () => {
                 <span className="text-xl text-kathir-green">₹{totalAmount}</span>
               </div>
 
-              <Link
-                to="/checkout"
-                className="w-full py-3.5 bg-kathir-green hover:bg-green-900 text-white rounded-xl font-bold flex items-center justify-center space-x-2 shadow-sm hover:shadow-md transition-all cursor-pointer"
-              >
-                <span>Proceed to Checkout</span>
-                <ArrowRight size={18} />
-              </Link>
+              {hasUnavailableItems ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-3.5 bg-gray-200 text-gray-500 rounded-xl font-bold flex items-center justify-center space-x-2 cursor-not-allowed shadow-none"
+                >
+                  <AlertTriangle size={18} />
+                  <span>Remove Out-of-Stock Items</span>
+                </button>
+              ) : (
+                <Link
+                  to="/checkout"
+                  className="w-full py-3.5 bg-kathir-green hover:bg-green-900 text-white rounded-xl font-bold flex items-center justify-center space-x-2 shadow-sm hover:shadow-md transition-all cursor-pointer"
+                >
+                  <span>Proceed to Checkout</span>
+                  <ArrowRight size={18} />
+                </Link>
+              )}
 
               <a
                 href={`https://wa.me/919965141173?text=${encodeURIComponent(

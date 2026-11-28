@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
 import ProductImagePlaceholder from '../components/products/ProductImagePlaceholder';
 import YoupiPaymentModal from '../components/checkout/YoupiPaymentModal';
 import { dispatchOrderInvoiceEmail } from '../services/emailInvoiceService';
@@ -59,6 +60,7 @@ const INDIAN_STATES = [
 
 const CheckoutPage = () => {
   const { cart, totalItems, totalAmount, clearCart } = useCart();
+  const { addOrder } = useStore();
   const navigate = useNavigate();
 
   // Wizard Step: 1 = Address, 2 = Payment, 3 = Review
@@ -318,6 +320,13 @@ const CheckoutPage = () => {
       dispatchOrderInvoiceEmail(orderData).catch((err) => {
         console.warn('Background invoice dispatch notice:', err);
       });
+    }
+
+    // Sync with Admin Store Context & deduct inventory
+    try {
+      addOrder(orderData);
+    } catch (err) {
+      console.warn('StoreContext addOrder notice:', err);
     }
 
     // Store in SessionStorage and append to Order History

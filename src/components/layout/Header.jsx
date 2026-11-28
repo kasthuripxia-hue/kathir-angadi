@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from 'react';
-import { Menu, Search, ShoppingCart, Heart, X, ChevronRight } from 'lucide-react';
+import { Menu, Search, ShoppingCart, Heart, X, ChevronRight, ShieldCheck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import logoImg from '../../assets/logo.jpeg';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
-import { PRODUCTS_CATALOG } from '../../data/productsData';
+import { useStore } from '../../context/StoreContext';
+import { useAdminAuth } from '../../context/AdminAuthContext';
 import ProductImagePlaceholder from '../products/ProductImagePlaceholder';
 
 const Header = () => {
@@ -14,17 +15,19 @@ const Header = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const { totalItems } = useCart();
   const { totalWishlistItems } = useWishlist();
+  const { fullCatalog } = useStore();
+  const { isAuthenticated } = useAdminAuth();
   const navigate = useNavigate();
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase().trim();
-    return PRODUCTS_CATALOG.filter(
+    return fullCatalog.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
+        (p.category || '').toLowerCase().includes(q)
     ).slice(0, 6);
-  }, [searchQuery]);
+  }, [searchQuery, fullCatalog]);
 
   const handleSearchResultClick = (product) => {
     setIsSearchOpen(false);
@@ -124,6 +127,14 @@ const Header = () => {
                     {totalItems}
                   </span>
                 )}
+              </Link>
+              <Link
+                to={isAuthenticated ? "/admin/dashboard" : "/admin/login"}
+                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-stone-100 hover:bg-emerald-50 text-kathir-black hover:text-kathir-green text-xs font-semibold transition-colors"
+                title="Admin Console"
+              >
+                <ShieldCheck size={16} className="text-kathir-green" />
+                <span>{isAuthenticated ? "Admin" : "Login"}</span>
               </Link>
             </div>
           </div>

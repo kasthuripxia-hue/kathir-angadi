@@ -1,8 +1,10 @@
 import React from 'react';
-import { X, Home, ShoppingBag, Package, List, Info, Phone, Heart, ShoppingCart } from 'lucide-react';
+import { X, Home, ShoppingBag, Package, List, Info, Phone, Heart, ShoppingCart, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAdminAuth } from '../../context/AdminAuthContext';
 
 const Sidebar = ({ isOpen, onClose }) => {
+  const { isAuthenticated } = useAdminAuth();
   return (
     <>
       {/* Overlay */}
@@ -103,6 +105,16 @@ const Sidebar = ({ isOpen, onClose }) => {
           >
             <Phone size={20} />
             <span className="font-medium">Contact</span>
+          </Link>
+
+          <div className="border-t my-2 pt-2"></div>
+          <Link 
+            to={isAuthenticated ? "/admin/dashboard" : "/admin/login"} 
+            className="flex items-center space-x-3 p-3 rounded-lg bg-emerald-50 text-kathir-green hover:bg-emerald-100 transition-colors font-semibold"
+            onClick={onClose}
+          >
+            <ShieldCheck size={20} className="text-kathir-green" />
+            <span>{isAuthenticated ? "Admin Dashboard" : "Admin Login"}</span>
           </Link>
         </nav>
       </div>

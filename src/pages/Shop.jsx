@@ -1,16 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import SeedProductCard from '../components/products/SeedProductCard';
 import CategorySection from '../components/home/CategorySection';
-import { PRODUCTS_CATALOG } from '../data/productsData';
+import { useStore } from '../context/StoreContext';
 import { Search } from 'lucide-react';
 
 const Shop = () => {
+  const { fullCatalog, isLoading, error, refreshFromSupabase } = useStore();
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('default');
 
   const filteredProducts = useMemo(() => {
-    return PRODUCTS_CATALOG.filter((product) => {
+    return fullCatalog.filter((product) => {
       // Category filter
       if (activeTab === 'dry-fruits') {
         if (product.category === 'seeds' || product.category === 'combos') return false;
@@ -38,7 +39,7 @@ const Shop = () => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       return 0;
     });
-  }, [activeTab, searchQuery, sortBy]);
+  }, [fullCatalog, activeTab, searchQuery, sortBy]);
 
   return (
     <div className="min-h-screen bg-gray-50 pt-4 pb-24 md:pb-16">
@@ -81,7 +82,7 @@ const Shop = () => {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              All Items ({PRODUCTS_CATALOG.length})
+              All Items ({fullCatalog.length})
             </button>
             <button
               onClick={() => setActiveTab('dry-fruits')}
@@ -91,7 +92,7 @@ const Shop = () => {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              Dry Fruits (8)
+              Dry Fruits ({fullCatalog.filter((p) => p.category !== 'seeds' && p.category !== 'combos').length})
             </button>
             <button
               onClick={() => setActiveTab('seeds')}
@@ -101,7 +102,7 @@ const Shop = () => {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              Seeds (9)
+              Seeds ({fullCatalog.filter((p) => p.category === 'seeds').length})
             </button>
             <button
               onClick={() => setActiveTab('combos')}
@@ -111,7 +112,7 @@ const Shop = () => {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
               }`}
             >
-              Combos (6)
+              Combos ({fullCatalog.filter((p) => p.category === 'combos').length})
             </button>
           </div>
 
@@ -131,8 +132,31 @@ const Shop = () => {
           </div>
         </div>
 
+        {/* Error Notification */}
+        {error && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-amber-900 text-xs sm:text-sm">
+            <span>{error}</span>
+            <button
+              onClick={refreshFromSupabase}
+              className="px-3 py-1 bg-amber-200 hover:bg-amber-300 rounded-lg font-bold text-xs cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Product Cards Grid using SeedProductCard */}
-        {filteredProducts.length > 0 ? (
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <div key={n} className="bg-white rounded-3xl p-5 border border-gray-100 animate-pulse space-y-4">
+                <div className="aspect-square bg-gray-200 rounded-2xl" />
+                <div className="h-4 bg-gray-200 rounded w-3/4" />
+                <div className="h-8 bg-gray-200 rounded w-full" />
+              </div>
+            ))}
+          </div>
+        ) : filteredProducts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
             {filteredProducts.map((product) => (
               <SeedProductCard key={product.id} product={product} />

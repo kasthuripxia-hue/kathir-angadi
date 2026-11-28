@@ -1,11 +1,14 @@
 /* oxlint-disable react/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
+import { fetchUserDBWishlist, syncUserDBWishlist } from '../services/supabaseService';
 
 export const WishlistContext = createContext();
 
 const WISHLIST_STORAGE_KEY = 'kathir_angadi_wishlist';
 
 export const WishlistProvider = ({ children }) => {
+  const [currentUser, setCurrentUser] = useState(null);
   const [wishlist, setWishlist] = useState(() => {
     try {
       const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
@@ -15,13 +18,50 @@ export const WishlistProvider = ({ children }) => {
     }
   });
 
+  // Listen to Supabase auth state to identify logged-in user
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase) return;
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (data?.user) {
+        setCurrentUser(data.user);
+        fetchUserDBWishlist(data.user.id).then((pids) => {
+          if (Array.isArray(pids) && pids.length > 0) {
+            setWishlist((localWish) => {
+              const currentIds = new Set(localWish.map((w) => w.id));
+              const missingIds = pids.filter((id) => !currentIds.has(id));
+              if (missingIds.length > 0) {
+                const added = missingIds.map((id) => ({ id, name: id }));
+                return [...localWish, ...added];
+              }
+              return localWish;
+            });
+          }
+        });
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user || null);
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  // Save to localStorage always, and to Supabase if authenticated
   useEffect(() => {
     try {
       localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlist));
     } catch (e) {
       console.error('Failed to persist wishlist to localStorage', e);
     }
-  }, [wishlist]);
+
+    if (currentUser?.id) {
+      syncUserDBWishlist(currentUser.id, wishlist.map((w) => w.id));
+    }
+  }, [wishlist, currentUser]);
 
   const toggleWishlist = (product) => {
     setWishlist((prev) => {

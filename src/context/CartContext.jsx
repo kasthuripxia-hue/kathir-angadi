@@ -1,11 +1,14 @@
 /* oxlint-disable react/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
+import { fetchUserDBCart, syncUserDBCart } from '../services/supabaseService';
 
 export const CartContext = createContext();
 
 const CART_STORAGE_KEY = 'kathir_angadi_cart';
 
 export const CartProvider = ({ children }) => {
+  const [currentUser, setCurrentUser] = useState(null);
   const [cart, setCart] = useState(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
@@ -15,13 +18,59 @@ export const CartProvider = ({ children }) => {
     }
   });
 
+  // Listen to Supabase auth state to identify logged-in user
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !supabase) return;
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (data?.user) {
+        setCurrentUser(data.user);
+        // Sync cart from database for authenticated user
+        fetchUserDBCart(data.user.id).then((dbItems) => {
+          if (Array.isArray(dbItems) && dbItems.length > 0) {
+            setCart((localCart) => {
+              // Combine or take remote
+              const merged = [...localCart];
+              dbItems.forEach((dbItem) => {
+                const cartItemId = `${dbItem.product_id}-${dbItem.weight}`;
+                if (!merged.some((m) => m.cartItemId === cartItemId)) {
+                  merged.push({
+                    cartItemId,
+                    productId: dbItem.product_id,
+                    weight: dbItem.weight,
+                    price: Number(dbItem.price),
+                    quantity: Number(dbItem.quantity || 1),
+                  });
+                }
+              });
+              return merged;
+            });
+          }
+        });
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCurrentUser(session?.user || null);
+    });
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  // Save to localStorage always, and to Supabase if user is logged in
   useEffect(() => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
     } catch (e) {
       console.error('Failed to persist cart to localStorage', e);
     }
-  }, [cart]);
+
+    if (currentUser?.id) {
+      syncUserDBCart(currentUser.id, cart);
+    }
+  }, [cart, currentUser]);
 
   /**
    * Add a product with its selected weight and corresponding price to cart
